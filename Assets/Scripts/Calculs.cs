@@ -11,6 +11,7 @@ public static class Calculs
     public static void CalculateDistances(BoxCollider2D coll, float size)
     {
         LinearDistance = coll.size.x / size;
+        DiagonalDistance = LinearDistance * Mathf.Sqrt(2);
         FirstPosition = new Vector2(-size / 4f + LinearDistance / 2f - 0.1f,
             size / 4f - LinearDistance / 2f + 0.1f);
     }

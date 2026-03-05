@@ -14,12 +14,13 @@ public class Node
 
     public float Gcost { get; set; }
     public float Fcost { get => Gcost + Heuristic; }
-
     #endregion
+    
     public Node(int positionX, int positionY, Vector2 realPos)
     {
         PositionX = positionX;
         PositionY = positionY;
         RealPosition = realPos;
+        Gcost = float.MaxValue;
     }
 }

@@ -1,21 +1,28 @@
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
 public class GameManager : MonoBehaviour
 {
+    [SerializeField] private GameObject startToken;
+    [SerializeField] private GameObject goalToken;
+    [SerializeField] private GameObject exploredToken;
+    [SerializeField] private GameObject openToken;
+    [SerializeField] private GameObject pathToken;
+    [SerializeField] private float delayTime = 0.5f;
+    
     public static GameManager Instance;
     public int size;
     public BoxCollider2D panel;
-    public GameObject token;
     
-    //private int[,] GameMatrix; //0 not chosen, 1 player, 2 enemy de momento no hago nada con esto
     private Node[,] _nodeMatrix;
     private int _startPosX, _startPosY;
     private int _endPosX, _endPosY;
     
-    private List<Node> _openList = new();
-    private List<Node> _closedList = new();
+    private readonly List<Node> _openList = new();
+    private readonly List<Node> _closedList = new();
+    private List<Node> _path = new();
     private Node _start, _goal;
     
     private void Awake()
@@ -36,14 +43,19 @@ public class GameManager : MonoBehaviour
         } while(_endPosX == _startPosX || _endPosY == _startPosY);
         
         _nodeMatrix = new Node[size, size];
+        CreateNodes();
+        
         _start = _nodeMatrix[_startPosX, _startPosY];
         _goal = _nodeMatrix[_endPosX, _endPosY];
+        _start.Gcost = 0;
         
-        CreateNodes();
-        FindPath();
+        Instantiate(startToken, _start.RealPosition, Quaternion.identity);
+        Instantiate(goalToken, _goal.RealPosition, Quaternion.identity);
+
+        StartCoroutine(FindPathCoroutine());
     }
 
-    private void FindPath()
+    private IEnumerator FindPathCoroutine()
     {
         _openList.Add(_start);
         
@@ -53,28 +65,61 @@ public class GameManager : MonoBehaviour
                 .OrderBy(n => n.Fcost)
                 .ThenBy(n => n.Heuristic)
                 .FirstOrDefault();
-            
-            if (current == _goal) return;
+
+            if (current == _goal)
+            {
+                _path = ReconstructPath();
+                foreach (var node in _path)
+                {
+                    Instantiate(pathToken, node.RealPosition, Quaternion.identity);
+                    yield return new WaitForSeconds(delayTime);
+                }
+                yield break;
+            }
 
             _openList.Remove(current);
             _closedList.Add(current);
+
+            if (current != _start && current != _goal)
+            {
+                Instantiate(exploredToken, current.RealPosition, Quaternion.identity);
+            }
+            yield return new WaitForSeconds(delayTime);
             
             foreach (var way in current.WayList)
             {
                 var neighbour = way.NodeDestiny;
-                if (_closedList.Contains(neighbour)) return;
+                if (_closedList.Contains(neighbour)) continue;
 
                 var fullCost = current.Gcost + way.Cost;
                 if (fullCost < neighbour.Gcost)
                 {
                     neighbour.NodeParent = current;
                     neighbour.Gcost = fullCost;
-                    if (!_openList.Contains(neighbour)) _openList.Add(neighbour);
+                    if (!_openList.Contains(neighbour))
+                    {
+                        _openList.Add(neighbour);
+                        if (neighbour != _goal) Instantiate(openToken, neighbour.RealPosition, Quaternion.identity);
+                    }
                 }
             }
         }
     }
-    
+
+    private List<Node> ReconstructPath()
+    {
+        var path = new List<Node>();
+        var current = _goal;
+
+        while (current != null)
+        {
+            path.Add(current);
+            current = current.NodeParent;
+        }
+
+        path.Reverse();
+        return path;
+    }
     
     private void CreateNodes()
     {
@@ -93,7 +138,8 @@ public class GameManager : MonoBehaviour
                 SetWays(_nodeMatrix[i, j], i, j);
             }
         }
-        DebugMatrix();
+        
+        //DebugMatrix();
     }
     
     private void DebugMatrix()
@@ -102,7 +148,7 @@ public class GameManager : MonoBehaviour
         {
             for (var j = 0; j < size; j++)
             {
-                Instantiate(token, _nodeMatrix[i, j].RealPosition, Quaternion.identity);
+                Instantiate(startToken, _nodeMatrix[i, j].RealPosition, Quaternion.identity);
                 Debug.Log("Element (" + j + ", " + i + ")");
                 Debug.Log("Position " + _nodeMatrix[i, j].RealPosition);
                 Debug.Log("Heuristic " + _nodeMatrix[i, j].Heuristic);
